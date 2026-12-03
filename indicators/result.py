@@ -38,6 +38,9 @@ class IndicatorResult:
 
         if not self.outputs:
             raise ValueError("IndicatorResult must contain at least one output.")
+
+        if any(not name.strip() for name in self.outputs):
+            raise ValueError("Output names cannot be empty.")
         
         for output_name, values in self.outputs.items():
             if len(values) != expected:

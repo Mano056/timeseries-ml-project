@@ -52,7 +52,7 @@ def test_multiple_outputs() -> None:
     assert result.output("fast")[2] == 3
     assert result.output("slow")[2] == 3
 
-def test_empt_outputs() -> None:
+def test_empty_outputs() -> None:
     series = make_series()
 
     with pytest.raises(ValueError):
@@ -60,6 +60,18 @@ def test_empt_outputs() -> None:
             name="Bad",
             outputs={},
             price_series=series,
+        )
+
+def test_rejects_empty_output_names() -> None:
+    series = make_series()
+
+    with pytest.raises(ValueError, match="Output names cannot be empty"):
+        IndicatorResult(
+            name="Bad",
+            outputs={
+                "": [1, 2, 3, 4, 5],
+            },
+            price_series=series
         )
 
 def test_invalid_length() -> None:
