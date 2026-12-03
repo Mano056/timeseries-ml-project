@@ -9,6 +9,28 @@ from core import Bar, PriceSeries
 from features.dataset import build_feature_dataset
 from config import KalmanConfig
 from indicators.kalman import KalmanIndicator
+from indicators.base import Indicator
+from indicators.result import IndicatorResult
+
+
+class MultiOutputIndicator(Indicator):
+    @property
+    def name(self) -> str:
+        return 'TestIndicator'
+
+    def compute(self, price_series: PriceSeries) -> IndicatorResult:
+        length = len(price_series)
+
+        return IndicatorResult(
+            name=self.name,
+            outputs={
+                'first': [1.0] * length,
+                'second': [2.0] * length,
+                'third': [3.0] * length,
+            },
+            price_series=price_series
+        )
+
 
 def make_series(
         prices: list[tuple[float, float, float]],
@@ -227,3 +249,28 @@ def test_rejects_duplicate_indicator_output_columns() -> None:
             series,
             indicators=[kalman, kalman]
         )
+
+
+def test_includes_multiple_indicator_outputs() -> None:
+    series = make_series(
+        [
+            (101.0, 99.0, 100.0),
+            (104.0, 100.0, 103.0),
+            (106.0, 101.0, 105.0),
+        ]
+    )
+
+    indicator = MultiOutputIndicator()
+
+    dataset = build_feature_dataset(
+        series,
+        indicators=[indicator],
+    )
+
+    assert 'TestIndicator_first' in dataset.columns
+    assert 'TestIndicator_second' in dataset.columns
+    assert 'TestIndicator_third' in dataset.columns
+
+    assert dataset['TestIndicator_first'].tolist() == [1.0, 1.0, 1.0]
+    assert dataset['TestIndicator_second'].tolist() == [2.0, 2.0, 2.0]
+    assert dataset['TestIndicator_third'].tolist() == [3.0, 3.0, 3.0]
