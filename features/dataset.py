@@ -3,6 +3,7 @@
 import pandas as pd
 
 from core import PriceSeries
+from indicators.base import Indicator
 from features.atr import calculate_atr
 from features.returns import calculate_returns
 from features.true_range import calculate_true_range
@@ -12,6 +13,7 @@ def build_feature_dataset(
         price_series: PriceSeries,
         return_periods: list[int] | None = None,
         atr_period: int = 14,
+        indicators: list[Indicator] | None = None,
 ) -> pd.DataFrame:
     """Build a DataFrame containing calculated market features.
     
@@ -23,6 +25,7 @@ def build_feature_dataset(
         return_periods: Periods for percentage-return features.
             Defaults to [1].
         atr_period: Period used to calculate Average True Range.
+        indicators: Additional technical indicators to calculate.
         
     Returns:
         A DataFrame containing the requested features.
@@ -53,4 +56,14 @@ def build_feature_dataset(
         period=atr_period,
     )
 
+    if indicators is not None:
+        for indicator in indicators:
+            result = indicator.compute(price_series)
+
+            for output_name, values in result.outputs.items():
+                column_name = f"{result.name}_{output_name}"
+
+                if column_name in dataset:
+                    raise ValueError(f'Duplicate feature column: {column_name}')
+                dataset[column_name] = values
     return pd.DataFrame(dataset)

@@ -7,7 +7,8 @@ import pytest
 
 from core import Bar, PriceSeries
 from features.dataset import build_feature_dataset
-
+from config import KalmanConfig
+from indicators.kalman import KalmanIndicator
 
 def make_series(
         prices: list[tuple[float, float, float]],
@@ -135,3 +136,94 @@ def test_rejects_duplicate_return_periods() -> None:
 
     with pytest.raises(ValueError):
         build_feature_dataset(series, return_periods=[1, 1])
+
+def test_includes_indicator_output() -> None:
+    series = make_series(
+        [
+            (101.0, 99.0, 100.0),
+            (104.0, 100.0, 103.0),
+            (106.0, 101.0, 105.0),
+            (108.0, 105.0, 107.0),
+        ]
+    )
+
+    config = KalmanConfig(
+        process_variance=0.01,
+        measurement_variance=0.1
+    )
+    kalman = KalmanIndicator(config)
+
+    dataset = build_feature_dataset(
+        series,
+        indicators=[kalman],
+    )
+
+    assert "Kalman_value" in dataset.columns
+
+
+def test_indicator_output_matches_computed_values() -> None:
+    series = make_series(
+        [
+            (101.0, 99.0, 100.0),
+            (104.0, 100.0, 103.0),
+            (106.0, 101.0, 105.0),
+        ]
+    )
+
+    kalman = KalmanIndicator(KalmanConfig(
+        process_variance=0.01,
+        measurement_variance=0.1,
+    ))
+    expected = kalman.compute(series).output("value")
+
+    dataset = build_feature_dataset(
+        series,
+        indicators=[kalman]
+    )
+
+    assert dataset["Kalman_value"].tolist() == pytest.approx(expected)
+
+
+
+def test_preserves_indicator_output_alignment() -> None:
+    series = make_series(
+        [
+            (101.0, 99.0, 100.0),
+            (104.0, 100.0, 103.0),
+            (106.0, 101.0, 105.0),
+        ]
+    )
+
+    kalman = KalmanIndicator(KalmanConfig(
+        process_variance=0.01,
+        measurement_variance=0.1,
+    ))
+
+    dataset = build_feature_dataset(
+        series,
+        indicators=[kalman]
+    )
+
+    assert len(dataset["Kalman_value"]) == len(series)
+
+
+def test_rejects_duplicate_indicator_output_columns() -> None:
+    series = make_series(
+            [
+                (101.0, 99.0, 100.0),
+                (104.0, 100.0, 103.0),
+                (106.0, 101.0, 105.0),
+                (108.0, 105.0, 107.0),
+            ]
+        )
+    config = KalmanConfig(
+            process_variance=0.01,
+            measurement_variance=0.1
+        )
+    kalman = KalmanIndicator(config)
+
+    with pytest.raises(ValueError, match='Duplicate feature column'):
+        build_feature_dataset(
+            series,
+            indicators=[kalman, kalman]
+        )
